@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "ISRC 每日签到",
-  "version": "1.1.0",
-  "description": "浏览器启动后后台签到，成功或失败均通知；不自动打开网页。",
+  "name": "ISRC LLMAPI 每日签到",
+  "version": "2.0.0",
+  "description": "ISRC LLMAPI 自动每日签到与实时余额查看，签到失败或登录过期时通知并引导补登录。",
   "minimum_chrome_version": "120",
   "permissions": [
     "alarms",
@@ -18,7 +18,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "ISRC 每日签到"
+    "default_title": "ISRC LLMAPI 每日签到"
   },
   "icons": {
     "128": "icon.png"

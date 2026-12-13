@@ -1,8 +1,58 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>ISRC 每日签到</title>
-<style>body{width:330px;margin:20px;font:14px/1.7 system-ui;color:#202c3c}h1{font-size:20px;margin:0 0 12px}button{padding:9px 12px;border:0;border-radius:7px;cursor:pointer;background:#1668cc;color:white;margin:8px 5px 0 0}button:disabled{opacity:.5}#open{background:#e8edf5;color:#202c3c}p{white-space:pre-wrap;overflow-wrap:anywhere}.muted{color:#677386;font-size:12px}</style>
-<h1>ISRC 每日签到</h1><label><input id="enabled" type="checkbox"> 每天自动签到</label>
-<section style="margin-top:16px;padding:12px;background:#f0f5fc;border-radius:8px"><span>当前总余额</span><div id="balance" style="font-size:24px;font-weight:650">正在读取…</div><div id="balance-time" class="muted"></div><button id="refresh">刷新余额</button></section>
-<p id="status">正在读取状态…</p><p id="time" class="muted"></p><p id="warning" class="muted"></p>
-<button id="check">立即检查</button><button id="open">打开网站 / 登录</button>
-<p class="muted">按北京时间每天签到。浏览器启动或跨日后后台执行，签到成功后当天不再自动签到；打开此弹窗会查询最新余额。网站要求安全验证时需手动处理。</p>
-<script src="popup.js"></script></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>ISRC LLMAPI 每日签到</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="header">
+    <div class="title-wrap">
+      <h1>ISRC 每日签到</h1>
+      <span id="account" class="account hidden"></span>
+    </div>
+    <span id="pill" class="pill pill-idle">待检查</span>
+  </header>
+
+  <section id="alert-box" class="alert hidden" role="alert">
+    <div class="alert-title" id="alert-title">签到失败</div>
+    <p class="alert-msg" id="alert-msg"></p>
+    <button id="relogin" class="btn btn-danger hidden">前往网站补登录</button>
+  </section>
+
+  <section class="card balance-card">
+    <div class="card-row">
+      <span class="label">实时剩余余额</span>
+      <button id="refresh" class="link-btn" type="button">刷新余额</button>
+    </div>
+    <div id="balance" class="balance-value">正在读取…</div>
+    <div id="balance-meta" class="meta"></div>
+  </section>
+
+  <section class="card status-card">
+    <div class="card-row">
+      <span class="label">今日签到状态</span>
+      <span id="reward" class="reward hidden"></span>
+    </div>
+    <p id="status" class="status-text">正在读取状态…</p>
+    <div id="time" class="meta"></div>
+    <div id="warning" class="meta warning"></div>
+  </section>
+
+  <div class="actions">
+    <button id="check" class="btn btn-primary" type="button">立即签到</button>
+    <button id="open" class="btn btn-secondary" type="button">打开个人中心</button>
+  </div>
+
+  <label class="toggle-row">
+    <span>每日自动签到（北京时间）</span>
+    <input id="enabled" type="checkbox">
+  </label>
+
+  <p class="footer-note">
+    浏览器启动或跨日后自动在后台签到；若登录过期或签到失败，将弹出通知提醒你前往网站补登录。
+  </p>
+
+  <script src="popup.js"></script>
+</body>
+</html>
