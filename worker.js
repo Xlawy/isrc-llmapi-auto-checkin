@@ -1,4 +1,4 @@
-import { PROFILE_URL, checkIn, dayKey, getBalance } from './core.mjs';
+import { BASE, PROFILE_URL, checkIn, dayKey, getBalance } from './core.mjs';
 
 const ALARM_NAME = 'isrc-daily';
 const NOTIFICATION_ID = 'isrc-checkin';
@@ -51,11 +51,14 @@ async function notify(message, { failed = false, needsLogin = false } = {}) {
 export async function openProfilePage() {
   try {
     if (chrome.tabs?.query) {
-      const tabs = await chrome.tabs.query({ url: 'https://llmapi.isrc.ac.cn/*' });
-      if (tabs?.length) {
-        await chrome.tabs.update(tabs[0].id, { active: true, url: PROFILE_URL });
-        if (chrome.windows?.update && tabs[0].windowId != null) {
-          await chrome.windows.update(tabs[0].windowId, { focused: true });
+      const tabs = await chrome.tabs.query({ url: `${BASE}/*` });
+      const reusable = tabs?.find(
+        tab => typeof tab.url === 'string' && (tab.url.startsWith(`${BASE}/profile`) || tab.url.startsWith(`${BASE}/login`))
+      );
+      if (reusable) {
+        await chrome.tabs.update(reusable.id, { active: true });
+        if (chrome.windows?.update && reusable.windowId != null) {
+          await chrome.windows.update(reusable.windowId, { focused: true });
         }
         return;
       }
@@ -78,10 +81,10 @@ async function perform(manual = false) {
   ) {
     if (state.successDate === today) {
       await setBadge('✓', '#17834b');
-    } else if (state.attemptDate !== today && state.status !== 'failed') {
+    } else if (state.attemptDate !== today) {
       await setBadge('');
     }
-    return;
+    return { balanceUpdated: false };
   }
 
   const attempts = state.attemptDate === today ? (state.attempts || 0) + 1 : 1;
@@ -123,6 +126,7 @@ async function perform(manual = false) {
 
     await setBadge('✓', '#17834b');
     await notify(message, { failed: false });
+    return { balanceUpdated: Boolean(result.balance) };
   } catch (error) {
     const retryDelay = error?.retry && attempts <= RETRIES.length ? RETRIES[attempts - 1] : null;
     const needsLogin = Boolean(error?.needsLogin);
@@ -139,6 +143,16 @@ async function perform(manual = false) {
       stopped: !retryDelay
     });
 
+    if (needsLogin) {
+      await chrome.storage.local.set({
+        balance: {
+          error: message,
+          needsLogin: true,
+          checkedAt: Date.now()
+        }
+      });
+    }
+
     await setBadge('!', '#c93b2b');
 
     if (manual || attempts === 1 || !retryDelay) {
@@ -149,6 +163,7 @@ async function perform(manual = false) {
           : ' 今日自动重试已停止，可打开扩展手动重试。';
       await notify(message + suffix, { failed: true, needsLogin });
     }
+    return { balanceUpdated: needsLogin };
   }
 }
 
@@ -187,7 +202,7 @@ export function refreshBalance() {
 
 async function ensureAlarm() {
   if (!(await chrome.alarms.get(ALARM_NAME))) {
-    await chrome.alarms.create(ALARM_NAME, { periodInMinutes: 5 });
+    await chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 });
   }
 }
 
@@ -222,8 +237,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   }
   if (message.type === 'check') {
     run(true).then(
-      () => reply({ ok: true }),
-      () => reply({ ok: false })
+      outcome => reply({ ok: true, balanceUpdated: Boolean(outcome?.balanceUpdated) }),
+      () => reply({ ok: false, balanceUpdated: false })
     );
     return true;
   }

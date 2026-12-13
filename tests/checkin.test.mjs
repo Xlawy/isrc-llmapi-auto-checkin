@@ -108,6 +108,29 @@ test('captcha is actionable, marked needsLogin, and not retried', async () => {
   );
 });
 
+test('HTTP 409 session conflict is retried even if message contains expired', async () => {
+  const s = sequence([
+    { status: 409, ok: false, json: async () => ({ success: false, message: 'session expired during refresh' }) }
+  ]);
+  await assert.rejects(
+    checkIn(s.fetcher),
+    e => e.retry === true && e.needsLogin === false && e.code === 'SESSION_CONFLICT'
+  );
+});
+
+test('non-auth expired message (e.g. quota expired) is not misclassified as needsLogin', async () => {
+  const s = sequence([
+    ok(auth),
+    ok({ stats: { checked_in_today: false } }),
+    { status: 400, ok: false, json: async () => ({ success: false, message: 'quota expired' }) },
+    ok({ stats: { checked_in_today: false } })
+  ]);
+  await assert.rejects(
+    checkIn(s.fetcher),
+    e => e.retry === false && e.needsLogin === false && e.code === 'API_ERROR'
+  );
+});
+
 test('server error allows bounded worker retry', async () => {
   await assert.rejects(
     checkIn(async () => ({ status: 503 })),
@@ -222,19 +245,39 @@ test('worker deduplicates, updates balance, handles auth failure notification & 
   await run();
   assert.equal(fetchCount, 5);
 
-  // Auth failure notifies with requireInteraction and clicking notification opens profile page
+  // Auth failure notifies with requireInteraction, clears stale balance, and clicking notification opens profile page
   store.state = { enabled: true };
   globalThis.fetch = async () => ({ status: 401 });
-  await run(true);
+  const failOutcome = await run(true);
+  assert.equal(failOutcome.balanceUpdated, true);
   assert.equal(store.state.status, 'failed');
   assert.equal(store.state.needsLogin, true);
   assert.equal(store.state.stopped, true);
+  assert.equal(store.balance.needsLogin, true);
   assert.equal(lastNotification.opts.requireInteraction, true);
   assert.match(lastNotification.opts.title, /补登录/);
 
   clickHandler('isrc-checkin');
   await new Promise(r => setTimeout(r, 10));
   assert.equal(openedUrls[0], PROFILE_URL);
+
+  // openProfilePage does not hijack unrelated site tabs, only focuses existing /profile or /login tabs
+  const { openProfilePage } = await import('../worker.js');
+  const updatedTabs = [];
+  globalThis.chrome.tabs.query = async () => [{ id: 7, url: 'https://llmapi.isrc.ac.cn/console/token', windowId: 1 }];
+  globalThis.chrome.tabs.update = async (id, opts) => {
+    updatedTabs.push({ id, opts });
+  };
+  await openProfilePage();
+  assert.equal(updatedTabs.length, 0);
+  assert.equal(openedUrls.length, 2);
+
+  globalThis.chrome.tabs.query = async () => [{ id: 9, url: 'https://llmapi.isrc.ac.cn/profile?tab=1', windowId: 2 }];
+  await openProfilePage();
+  assert.equal(updatedTabs.length, 1);
+  assert.equal(updatedTabs[0].id, 9);
+  assert.equal(updatedTabs[0].opts.active, true);
+  assert.equal(updatedTabs[0].opts.url, undefined);
 
   // Bounded retries on 503
   store.state = { enabled: true };

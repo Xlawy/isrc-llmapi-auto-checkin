@@ -16,7 +16,9 @@ export class CheckError extends Error {
 
 function isAuthMessage(text, code) {
   if (code === 'AUTH_UNAUTHORIZED' || code === 'UNAUTHORIZED') return true;
-  return /unauthorized|not logged in|invalid.*token|expired|未登录|登录已过期|请先登录/i.test(text || '');
+  return /(session|token|login|auth).*expired|expired.*(session|token|login|auth)|unauthorized|not logged in|invalid.*token|未登录|登录已过期|请先登录/i.test(
+    text || ''
+  );
 }
 
 export async function request(path, { token, method = 'GET', fetcher = fetch } = {}) {
@@ -74,11 +76,10 @@ export async function request(path, { token, method = 'GET', fetcher = fetch } =
   if (!response.ok || body?.success !== true) {
     const raw = typeof body?.message === 'string' ? body.message : '';
     const apiCode = typeof body?.code === 'string' ? body.code : '';
-    if (isAuthMessage(raw, apiCode)) {
-      throw new CheckError('登录状态已失效，请前往网站补登录后再点击立即签到。', {
-        retry: false,
-        needsLogin: true,
-        code: 'AUTH_REQUIRED'
+    if (response.status === 409) {
+      throw new CheckError('登录会话正在刷新，请稍后重试。', {
+        retry: true,
+        code: 'SESSION_CONFLICT'
       });
     }
     if (/turnstile|captcha|验证/i.test(raw)) {
@@ -88,10 +89,11 @@ export async function request(path, { token, method = 'GET', fetcher = fetch } =
         code: 'CAPTCHA_REQUIRED'
       });
     }
-    if (response.status === 409) {
-      throw new CheckError('登录会话正在刷新，请稍后重试。', {
-        retry: true,
-        code: 'SESSION_CONFLICT'
+    if (isAuthMessage(raw, apiCode)) {
+      throw new CheckError('登录状态已失效，请前往网站补登录后再点击立即签到。', {
+        retry: false,
+        needsLogin: true,
+        code: 'AUTH_REQUIRED'
       });
     }
     throw new CheckError('签到/接口请求失败' + (raw ? `：${raw.slice(0, 160)}` : `（HTTP ${response.status}）`), {

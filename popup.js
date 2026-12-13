@@ -47,7 +47,11 @@ async function render() {
   // Failure / Re-login alert box
   if (failed || (!loadingBalance && balance?.needsLogin)) {
     $('alert-box').classList.remove('hidden');
-    $('alert-title').textContent = needsLogin ? '签到失败：登录已失效，请补登录' : '签到失败';
+    $('alert-title').textContent = failed
+      ? state.needsLogin
+        ? '签到失败：登录已失效，请补登录'
+        : '签到失败'
+      : '登录已失效，请前往网站补登录';
     $('alert-msg').textContent = failed
       ? state.lastResult || '签到失败，请检查登录状态后重试。'
       : balance?.error || '登录已过期，请前往网站重新登录。';
@@ -126,11 +130,16 @@ async function refresh() {
 
 $('check').onclick = async () => {
   $('check').disabled = true;
+  let balanceUpdated = false;
   try {
-    await chrome.runtime.sendMessage({ type: 'check' });
+    const res = await chrome.runtime.sendMessage({ type: 'check' });
+    balanceUpdated = Boolean(res?.balanceUpdated);
   } finally {
-    await refresh();
-    await render();
+    if (!balanceUpdated) {
+      await refresh();
+    } else {
+      await render();
+    }
   }
 };
 
