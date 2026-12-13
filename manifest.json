@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ISRC LLMAPI 每日签到",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "ISRC LLMAPI 自动每日签到与实时余额查看，签到失败或登录过期时通知并引导补登录。",
   "minimum_chrome_version": "120",
   "permissions": [
